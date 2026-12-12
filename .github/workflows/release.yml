@@ -4,15 +4,33 @@ on:
   push:
     tags:
       - "[0-9]*.[0-9]*.[0-9]*"
-      - "helm-[0-9]*.[0-9]*.[0-9]*"
 
 permissions:
   contents: write
   packages: write
 
 jobs:
+  validate-release-tag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Ensure tag is on the default branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git fetch origin "$DEFAULT_BRANCH"
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+            echo "::error::Release tags must point to a commit on the default branch ($DEFAULT_BRANCH)."
+            exit 1
+          fi
+
   github-release:
-    if: ${{ !startsWith(github.ref_name, 'helm-') }}
+    needs: validate-release-tag
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -38,6 +56,7 @@ jobs:
         run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
 
   github-packages:
+    needs: validate-release-tag
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -57,7 +76,7 @@ jobs:
           printf '%s' "$GH_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
 
       - name: Publish container image
-        if: ${{ !startsWith(github.ref_name, 'helm-') }}
+        id: publish-image
         run: |
           version="$GITHUB_REF_NAME"
           docker buildx create --name release-builder --use
@@ -66,11 +85,58 @@ jobs:
             --build-arg GO_VERSION=1.26.0 \
             --tag "ghcr.io/ru13en/cert-manager-webhook-123domain:${version}" \
             --tag "ghcr.io/ru13en/cert-manager-webhook-123domain:latest" \
+            --metadata-file "$RUNNER_TEMP/build-metadata.json" \
             --push .
+          digest="$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$RUNNER_TEMP/build-metadata.json")"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Update release metadata
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          IMAGE_DIGEST: ${{ steps.publish-image.outputs.digest }}
+        run: |
+          branch="$DEFAULT_BRANCH"
+          git fetch origin "$branch"
+          git checkout -B "$branch" "origin/$branch"
+
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          version = os.environ["GITHUB_REF_NAME"]
+          digest = os.environ["IMAGE_DIGEST"]
+
+          def replace_once(path, pattern, replacement):
+              file = Path(path)
+              contents = file.read_text()
+              updated, count = re.subn(pattern, replacement, contents, count=1, flags=re.MULTILINE)
+              if count != 1:
+                  raise SystemExit(f"Expected one match in {path}, found {count}")
+              file.write_text(updated)
+
+          chart = "deploy/cert-manager-webhook-123domain/Chart.yaml"
+          values = "deploy/cert-manager-webhook-123domain/values.yaml"
+          replace_once(chart, r'^appVersion:.*$', f'appVersion: "{version}"')
+          replace_once(chart, r'^version:.*$', f'version: {version}')
+          replace_once(values, r'^  tag:.*$', f'  tag: {version}')
+          replace_once(values, r'^  digest:.*$', f'  digest: "{digest}"')
+          replace_once("README.md", r'(--set image\.tag=)v?\d+\.\d+\.\d+', rf'\g<1>{version}')
+          replace_once("README.md", r'(--version )\d+\.\d+\.\d+', rf'\g<1>{version}')
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add deploy/cert-manager-webhook-123domain/Chart.yaml \
+            deploy/cert-manager-webhook-123domain/values.yaml README.md
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): update chart to ${GITHUB_REF_NAME}"
+            git push origin "$branch"
+          fi
 
       - name: Publish Helm chart
         run: |
-          version="${GITHUB_REF_NAME#helm-}"
+          version="$GITHUB_REF_NAME"
           helm package deploy/cert-manager-webhook-123domain \
             --version "$version" \
             --app-version "$version"
