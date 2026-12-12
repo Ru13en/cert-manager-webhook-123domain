@@ -47,15 +47,17 @@ namespace. Configure the chart's `groupName` to a unique DNS name and use the
 same value in the Issuer configuration.
 
 The chart defaults to the `ghcr.io/ru13en/cert-manager-webhook-123domain`
-image repository. Install it after publishing the image, overriding the tag
-when needed:
+image repository and pins it by digest. A non-empty `image.digest` takes
+precedence over `image.tag`; if the digest is empty, the chart uses the tag
+instead. To use a tag with the local chart, clear the digest as shown:
 
 ```sh
 helm upgrade --install cert-manager-webhook-123domain \
   ./deploy/cert-manager-webhook-123domain \
   --namespace cert-manager \
   --set groupName=acme.github.ru13en.123domain.eu \
-  --set image.tag=v0.1.0 \
+  --set image.tag=0.2.2 \
+  --set image.digest= \
   --set credentialsSecret.namespace=issuer-namespace
 ```
 
@@ -90,6 +92,9 @@ spec:
                 name: ns123domain-api-secret
 ```
 
+For complete installation and certificate request manifests, see the
+[examples](./examples/README.md).
+
 The API key and API secret are sent in the API authorization header. The
 `ResolvedZone` must be a domain managed by the API account. The solver derives
 the API `{toplevel}/{name}` route and relative record name from the resolved
@@ -107,16 +112,12 @@ tagged `X.Y.Z` and `latest`. Linux `amd64` and
 chart is published to `oci://ghcr.io/ru13en/charts/cert-manager-webhook-123domain`
 with its SemVer version `X.Y.Z`.
 
-Pushing a `helm-X.Y.Z` tag publishes only the Helm chart; the `helm-` prefix
-is stripped before packaging, so the chart version remains the valid SemVer
-`X.Y.Z`.
-
 Install a published chart by specifying its release version:
 
 ```sh
 helm upgrade --install cert-manager-webhook-123domain \
   oci://ghcr.io/ru13en/charts/cert-manager-webhook-123domain \
-  --version 1.0.0 \
+  --version 0.2.2 \
   --namespace cert-manager
 ```
 

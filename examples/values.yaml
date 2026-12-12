@@ -1,0 +1,5 @@
+groupName: acme.github.ru13en.123domain.eu
+
+credentialsSecret:
+  name: ns123domain-api-secret
+  namespace: issuer-namespace
