@@ -119,8 +119,7 @@ jobs:
           values = "deploy/cert-manager-webhook-123domain/values.yaml"
           replace_once(chart, r'^appVersion:.*$', f'appVersion: "{version}"')
           replace_once(chart, r'^version:.*$', f'version: {version}')
-          replace_once(values, r'^  tag:.*$', f'  tag: {version}')
-          replace_once(values, r'^  digest:.*$', f'  digest: "{digest}"')
+          replace_once(values, r'^  tag:.*$', f'  tag: "{version}@{digest}"')
           replace_once("README.md", r'(--set image\.tag=)v?\d+\.\d+\.\d+', rf'\g<1>{version}')
           replace_once("README.md", r'(--version )\d+\.\d+\.\d+', rf'\g<1>{version}')
           PY
