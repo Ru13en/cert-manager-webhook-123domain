@@ -92,6 +92,9 @@ spec:
                 name: ns123domain-api-secret
 ```
 
+For complete installation and certificate request manifests, see the
+[examples](./examples/README.md).
+
 The API key and API secret are sent in the API authorization header. The
 `ResolvedZone` must be a domain managed by the API account. The solver derives
 the API `{toplevel}/{name}` route and relative record name from the resolved
