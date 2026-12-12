@@ -47,9 +47,9 @@ namespace. Configure the chart's `groupName` to a unique DNS name and use the
 same value in the Issuer configuration.
 
 The chart defaults to the `ghcr.io/ru13en/cert-manager-webhook-123domain`
-image repository and pins it by digest. A non-empty `image.digest` takes
-precedence over `image.tag`; if the digest is empty, the chart uses the tag
-instead. To use a tag with the local chart, clear the digest as shown:
+image repository and pins release images in `image.tag` as
+`version@sha256:digest`. To pull by tag instead, override `image.tag` with a
+plain version:
 
 ```sh
 helm upgrade --install cert-manager-webhook-123domain \
@@ -57,7 +57,6 @@ helm upgrade --install cert-manager-webhook-123domain \
   --namespace cert-manager \
   --set groupName=acme.github.ru13en.123domain.eu \
   --set image.tag=0.2.2 \
-  --set image.digest= \
   --set credentialsSecret.namespace=issuer-namespace
 ```
 
