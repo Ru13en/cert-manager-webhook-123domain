@@ -56,7 +56,7 @@ helm upgrade --install cert-manager-webhook-123domain \
   ./deploy/cert-manager-webhook-123domain \
   --namespace cert-manager \
   --set groupName=acme.github.ru13en.123domain.eu \
-  --set image.tag=0.2.2 \
+  --set image.tag=0.2.3 \
   --set credentialsSecret.namespace=issuer-namespace
 ```
 
@@ -116,7 +116,7 @@ Install a published chart by specifying its release version:
 ```sh
 helm upgrade --install cert-manager-webhook-123domain \
   oci://ghcr.io/ru13en/charts/cert-manager-webhook-123domain \
-  --version 0.2.2 \
+  --version 0.2.3 \
   --namespace cert-manager
 ```
 

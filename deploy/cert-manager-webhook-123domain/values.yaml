@@ -16,7 +16,7 @@ imagePullSecrets: []
 
 image:
   repository: ghcr.io/ru13en/cert-manager-webhook-123domain
-  tag: "0.2.2@sha256:a3660d5242da5245b1fd03dff18d416d71428333302467bd57a0a41f1da7ee2d"
+  tag: "0.2.3@sha256:9d92d91726cc264535b6933c6b72578bde187a785e5b261aee32a04a2f117a87"
   pullPolicy: IfNotPresent
 
 # -- Override the chart name.
